@@ -6,8 +6,13 @@ on:
         description: Analyse the 100-document sample
         type: boolean
         default: true
+      attachments:
+        description: Include all attachments and Italian OCR (requires pilot)
+        type: boolean
+        default: true
   schedule:
     - cron: "11 5 * * 1"
+    - cron: "11 8 1 * *"
 permissions:
   contents: read
 concurrency:
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,15 +43,31 @@ jobs:
             data/manifests/municipality_registry.json
           if-no-files-found: error
           retention-days: 90
-      - if: inputs.pilot
+      - if: inputs.pilot || github.event.schedule == '11 8 1 * *'
         run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils
           python scripts/piao_pilot.py
-      - if: inputs.pilot
+      - if: inputs.pilot || github.event.schedule == '11 8 1 * *'
         uses: actions/upload-artifact@v4
         with:
           name: portal-pilot
           path: out/pilota.csv
+          if-no-files-found: error
+          retention-days: 90
+
+      - if: (inputs.pilot && inputs.attachments) || github.event.schedule == '11 8 1 * *'
+        run: |
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ita
+          pip install pymupdf asn1crypto xlrd python-calamine
+          pytest -q tests/test_pilot_evidence.py
+          python scripts/pilot_evidence.py
+      - if: (inputs.pilot && inputs.attachments) || github.event.schedule == '11 8 1 * *'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-evidence
+          path: |
+            out/verifica_principali.csv
+            out/verifica_allegati.csv
           if-no-files-found: error
           retention-days: 90
