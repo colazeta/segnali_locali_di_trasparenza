@@ -2,8 +2,6 @@ name: national PIAO snapshot
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "11 5 * * 1"
   push:
     branches:
       - main
@@ -340,3 +338,4 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
